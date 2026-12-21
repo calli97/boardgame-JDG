@@ -1,0 +1,23 @@
+{
+  "id": "juego-de-guerra",
+  "name": "Juego de guerra",
+  "version": "0.1.0",
+  "hostApi": "1",
+  "players": { "min": 2, "max": 6 },
+  "logic": "logic.js",
+  "client": "client/index.html",
+  "description": "Conquistá países con los dados y cumplí tu objetivo secreto, u ocupá 30 países antes que el resto.",
+  "authors": ["calli97"],
+  "colors": ["blanco", "negro", "rojo", "azul", "amarillo", "verde"],
+  "options": [
+    { "id": "minimoTres", "label": "Incorporar al menos 3 ejércitos por ronda", "type": "bool", "default": true },
+    { "id": "canjeObligatorio", "label": "Canje obligatorio con 5 tarjetas o más", "type": "bool", "default": false },
+    {
+      "id": "sinRival", "label": "Si te toca destruir tu color o uno que no juega", "type": "choice", "default": "derecha",
+      "choices": [
+        { "value": "derecha", "label": "Destruir al jugador de tu derecha" },
+        { "value": "24", "label": "Ocupar 24 países" }
+      ]
+    }
+  ]
+}

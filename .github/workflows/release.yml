@@ -1,0 +1,26 @@
+# Al pushear un tag vX.Y.Z: prueba, compila, verifica que el tag coincida con
+# la versión de boardgame.json, arma el zip y lo adjunta a un GitHub Release.
+# Boardgames-host instala el juego desde ese release.
+name: release
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: node scripts/package.mjs "$GITHUB_REF_NAME"
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" *-boardgame-*.zip --title "$GITHUB_REF_NAME" --notes "Instalalo en Boardgames-host con el repo ${{ github.repository }}."

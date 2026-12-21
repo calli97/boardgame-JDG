@@ -1,9 +1,7 @@
-// Animaciones con tarjetas: levantar del mazo, mostrar para sumar 2, canjear y
-// dar vuelta el objetivo del que gana.
+// Animaciones con tarjetas: levantar del mazo, mostrar para sumar 2 y canjear.
 import * as m from "motion/react-m";
-import type { GameEvent, ObjectiveView } from "../logic/game.ts";
+import type { GameEvent } from "../logic/game.ts";
 import { CardBack, cardName, CountryCard } from "./Card.tsx";
-import { ObjectiveCard } from "./Objective.tsx";
 
 type Of<T extends GameEvent["type"]> = Extract<GameEvent, { type: T }>;
 
@@ -58,19 +56,6 @@ export function TradeCards({ event, name, onEnd }: { event: Of<"canje">; name: s
         <m.div className="trade-n" initial={{ scale: 0, opacity: 0 }} animate={{ scale: [0, 1.35, 1], opacity: 1 }} transition={{ delay: 1.65, duration: 0.4 }}>+{event.armies}</m.div>
       </div>
       <p className="scene-head">{name} canjea por {event.armies} ejércitos</p>
-    </m.div>
-  );
-}
-
-export function Victory({ name, objective, common, onEnd }: { name: string; objective: ObjectiveView; common: boolean; onEnd: () => void }) {
-  return (
-    <m.div className="scene cards-scene" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }}>
-      <p className="scene-head big">🏆 Ganó {name}</p>
-      <m.div className="objective-flip" initial={{ rotateY: 180, scale: 0.7 }} animate={{ rotateY: 0, scale: 1 }} transition={{ delay: 0.5, duration: 0.7 }}>
-        <ObjectiveCard o={objective} />
-      </m.div>
-      <p className="scene-head">{common ? "Ocupó 30 países" : "Cumplió su objetivo secreto"}</p>
-      <m.i initial={{ opacity: 0 }} animate={{ opacity: 0.01 }} transition={{ duration: 3.6 }} onAnimationComplete={onEnd} />
     </m.div>
   );
 }

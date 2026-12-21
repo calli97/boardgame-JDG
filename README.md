@@ -58,7 +58,7 @@ Cada jugador ve solo sus tarjetas y su objetivo; de los demás, cuántas tienen.
 ## Animaciones
 
 Los dados del ataque y del sorteo, las tropas que caen y las que marchan,
-levantar, mostrar y canjear tarjetas, y el objetivo del ganador. Qué se anima
+levantar, mostrar y canjear tarjetas, y el festejo del final. Qué se anima
 sale de los sucesos de la última jugada (`src/client/effects.ts`). Con "reducir
 movimiento" en el sistema no se anima.
 

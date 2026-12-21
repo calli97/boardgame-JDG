@@ -98,3 +98,8 @@ aside section, .controls { background: #fff; border-radius: 10px; padding: 0.55r
 .continents li { display: flex; align-items: center; gap: 0.4rem; }
 .bar { width: 1rem; height: 0.35rem; border-radius: 3px; }
 .log { font-size: 0.78rem; color: #444; display: flex; flex-direction: column; gap: 0.2rem; }
+
+.victory { gap: 0.35rem; }
+.scene > .flag { width: auto; height: 40%; max-width: 90%; }
+.confetti { position: absolute; inset: 0; }
+.confetti i { position: absolute; width: 0.5rem; height: 0.8rem; border-radius: 2px; }

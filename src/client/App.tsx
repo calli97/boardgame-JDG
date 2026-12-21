@@ -7,13 +7,14 @@ import { areNeighbors, CONTINENTS, CONTINENT_IDS, COUNTRIES, countriesOf } from 
 import { BattleDice, StarterDraw } from "./BattleDice.tsx";
 import { Board } from "./Board.tsx";
 import { CountryCard } from "./Card.tsx";
-import { DrawCard, ShowCard, TradeCards, Victory } from "./CardScenes.tsx";
+import { DrawCard, ShowCard, TradeCards } from "./CardScenes.tsx";
 import { CONTINENT_COLORS, PLAYER_COLORS } from "./colors.ts";
 import { Controls, EMPTY, placedOf, totalOf, type Selection } from "./Controls.tsx";
 import { focusOf, planEffect, type Effect } from "./effects.ts";
 import { HEIGHT, SHAPES, WIDTH } from "./map.ts";
 import { DropTroops, March } from "./MapMoves.tsx";
 import { ObjectiveCard } from "./Objective.tsx";
+import { Victory } from "./Victory.tsx";
 
 export function App() {
   // Una jugada puede encadenar dados y marcha: más margen que los 6 s de siempre.
@@ -132,7 +133,7 @@ function Game({ g, v }: { g: ReturnType<typeof useAnimatedGame<View, Move, Effec
             {step?.type === "usar" && <ShowCard key={stepKey} event={step.event} name={nameOf(step.event.player)} onEnd={onEnd} />}
             {step?.type === "canje" && <TradeCards key={stepKey} event={step.event} name={nameOf(step.event.player)} onEnd={onEnd} />}
             {step?.type === "victoria" && anim?.next.reveal && (
-              <Victory key={stepKey} name={nameOf(step.player)} objective={anim.next.reveal[step.player]!} common={anim.next.winBy === "comun"} onEnd={onEnd} />
+              <Victory key={stepKey} name={nameOf(step.player)} color={colorOf(step.player)} objective={anim.next.reveal[step.player]!} common={anim.next.winBy === "comun"} onEnd={onEnd} />
             )}
           </div>
           <section className="controls" aria-live="polite">

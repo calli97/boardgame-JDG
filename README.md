@@ -55,12 +55,25 @@ De a 2 cada uno arranca con 25 países, así que la última opción siempre es
 
 Cada jugador ve solo sus tarjetas y su objetivo; de los demás, cuántas tienen.
 
+## En la mesa
+
+Lo que en el tablero se hace con la mano, lo hace cada jugador, y todos lo ven:
+
+- **Dados:** nadie tira solo. En un ataque, el atacante y el defensor tocan
+  "Tirar los dados", en cualquier orden,
+  y al empezar tiran todos para ver quién abre. Si
+  alguien no está, a los 10 segundos cualquier otro que siga en juego puede
+  tirar por él, y queda anotado en las últimas jugadas.
+- **Colocar:** cada ejército cae en el mapa al tocar el país, a la vista de
+  todos. Se puede sacar hasta tocar "Listo".
+
 ## Animaciones
 
-Los dados del ataque y del sorteo, las tropas que caen y las que marchan,
-levantar, mostrar y canjear tarjetas, y el festejo del final. Qué se anima
-sale de los sucesos de la última jugada (`src/client/effects.ts`). Con "reducir
-movimiento" en el sistema no se anima.
+Hay carteles grandes cuando empieza un turno o una etapa y cuando alguien ataca
+(quién a quién, y los dos países). Repetir el mismo ataque va directo a los
+dados. Qué se anima sale de los sucesos de la última jugada y de comparar el
+estado anterior con el nuevo (`src/client/effects.ts`). Con "reducir movimiento"
+en el sistema no se anima, pero los dados se tiran igual con el botón.
 
 El mapa se dibuja a partir de `src/client/grid.ts`, donde cada letra es un país.
 Los tests controlan que solo se toquen los que limitan.

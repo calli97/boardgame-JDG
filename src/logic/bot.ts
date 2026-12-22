@@ -2,7 +2,7 @@
 // mirando solo su vista, como un jugador de verdad.
 import type { Random } from "@boardgames/logic";
 import { findSet } from "./cards.ts";
-import { attackDice, movable, type Move, type View } from "./game.ts";
+import { attackDice, movable, placedSoFar, toPlace, type Move, type View } from "./game.ts";
 import { CONTINENT_IDS, COUNTRIES, COUNTRY_IDS } from "./map.ts";
 
 export function botMove(v: View, me: string, rng: Pick<Random, "int">): Move {
@@ -18,16 +18,20 @@ export function botMove(v: View, me: string, rng: Pick<Random, "int">): Move {
       if (set && v.phase === "incorporar") return { type: "canjear", cards: set };
       const usable = hand.find((c) => !c.used && v.owner[c.id] === me);
       if (usable && v.phase === "incorporar") return { type: "usar", card: usable.id };
-      const puts: Record<string, number> = {};
-      const put = (ids: string[], n: number) => {
+      const put = (ids: string[], n: number): Move => {
         const border = ids.filter((id) => enemies(id).length > 0);
-        const at = pick(border.length ? border : ids);
-        if (n) puts[at] = (puts[at] ?? 0) + n;
+        return { type: "colocar", country: pick(border.length ? border : ids), n };
       };
-      for (const k of CONTINENT_IDS) if (v.bonus[k]) put(mine.filter((id) => COUNTRIES[id]!.continent === k), v.bonus[k]!);
-      put(mine, v.free);
-      return { type: "colocar", puts };
+      for (const k of CONTINENT_IDS) {
+        const here = mine.filter((id) => COUNTRIES[id]!.continent === k);
+        const owed = (v.bonus[k] ?? 0) - here.reduce((a, id) => a + (v.placed[id] ?? 0), 0);
+        if (owed > 0) return put(here, owed);
+      }
+      const left = toPlace(v) - placedSoFar(v);
+      return left ? put(mine, left) : { type: "listo" };
     }
+    case "dados":
+      return v.roll!.waiting.includes(me) ? { type: "tirar" } : { type: "tirar", player: v.roll!.waiting[0]! };
     case "atacar": {
       const options = mine.flatMap((from) => enemies(from).map((to) => ({ from, to }))).filter(({ from, to }) => attackDice(v.armies[from]!) >= 2 && v.armies[from]! > v.armies[to]!);
       if (options.length) return { type: "atacar", ...pick(options) };

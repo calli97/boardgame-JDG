@@ -1,4 +1,5 @@
 // Animaciones sobre el mapa: tropas que caen en un país y tropas que marchan.
+import { useState } from "react";
 import * as m from "motion/react-m";
 import { route, SHAPES } from "./map.ts";
 import { Troop } from "./Troop.tsx";
@@ -27,6 +28,22 @@ export function DropTroops({ puts, color, onEnd }: { puts: Record<string, number
         );
       })}
     </>
+  );
+}
+
+/** Los ejércitos que alguien acaba de poner: caen sobre el país sin frenar el juego. */
+export function Landing({ id, n: added, color }: { id: string; n: number; color: string }) {
+  // Lo que cayó no cambia aunque después se ponga en otro país.
+  const [n] = useState(added);
+  if (n <= 0) return null;
+  const [x, y] = SHAPES[id]!.center;
+  return (
+    <g transform={`translate(${x} ${y - 4})`}>
+      <m.circle r={15} fill="none" stroke="#fff" strokeWidth={4} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: [0, 1, 0], scale: [0.6, 1.3, 2.8] }} transition={{ delay: 0.28, duration: 0.5 }} />
+      <m.g initial={{ y: -150, opacity: 0 }} animate={{ y: [-150, 0, -18, 0, 0], opacity: [0, 1, 1, 1, 0] }} transition={{ duration: 0.95, times: [0, 0.32, 0.5, 0.68, 1], ease: "easeInOut" }}>
+        <Troop color={color} n={`+${n}`} r={17} />
+      </m.g>
+    </g>
   );
 }
 

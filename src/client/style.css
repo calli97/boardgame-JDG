@@ -63,6 +63,7 @@ aside section, .controls { background: #fff; border-radius: 10px; padding: 0.55r
 .scene-title { font-size: 21px; font-weight: 800; fill: #221d16; }
 .scene-sub { font-size: 15px; fill: #5b5247; }
 .scene-vs { font-size: 26px; }
+@media (max-width: 40rem) { .scene-title { font-size: 27px; } .scene-sub { font-size: 21px; } }
 .scene-head { font-size: 1.15rem; font-weight: 800; text-align: center; padding: 0 0.5rem; }
 .scene-head.big { font-size: 1.7rem; }
 .starter { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem 1.4rem; font-weight: 600; text-align: center; }
@@ -106,3 +107,33 @@ aside section, .controls { background: #fff; border-radius: 10px; padding: 0.55r
 .victory > :not(.flag, .confetti) { flex: none; }
 .confetti { position: absolute; inset: 0; }
 .confetti i { position: absolute; width: 0.5rem; height: 0.8rem; border-radius: 2px; }
+.dot { display: inline-block; vertical-align: -0.1rem; }
+
+/* La mesa de los dados y los botones que van encima de una escena. */
+.scene-action { flex: none; min-height: 3.4rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 0.5rem 0.5rem; }
+.scene-action button { pointer-events: auto; }
+.dice-scene { gap: 0; }
+.dice-scene > svg { height: auto; flex: 0 1 auto; min-height: 0; }
+.dice-scene .starter { margin: 0.6rem 0; }
+.throw { font-size: 1.2rem; padding: 0.7rem 1.6rem; border-radius: 999px; background: #b3261e; box-shadow: 0 4px 0 #6f150f, 0 8px 16px #0004; animation: call 0.8s infinite alternate ease-in-out; }
+.throw:active { transform: translateY(3px); box-shadow: 0 1px 0 #6f150f; }
+@keyframes call { to { box-shadow: 0 4px 0 #6f150f, 0 0 0 9px #b3261e40; } }
+.cup-waiting { animation: cup 0.9s infinite alternate ease-in-out; }
+@keyframes cup { from { transform: rotate(-4deg); } to { transform: rotate(4deg) translateY(-5px); } }
+.cup-small { width: 5.4rem; }
+@media (prefers-reduced-motion: reduce) { .throw, .cup-waiting { animation: none; } }
+
+/* Carteles: una banda del color de quien juega, de lado a lado del mapa. */
+.banner-layer { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; pointer-events: none; overflow: hidden; background: #0003; }
+.banner { width: 100%; padding: 1.1rem 1rem; border-block: 5px solid #fffaf0; box-shadow: 0 0 0 3px #0007, 0 12px 30px #0007; }
+.banner-body { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; text-align: center; }
+.banner-body > b { font-size: clamp(1.6rem, 6vw, 3.2rem); line-height: 1.05; overflow-wrap: anywhere; }
+.banner-body > span { font-size: clamp(1rem, 3vw, 1.4rem); font-weight: 600; }
+.banner.etapa { padding: 0.6rem 1rem; }
+.banner.etapa .banner-body > b { font-size: clamp(1.3rem, 4.5vw, 2.1rem); }
+.banner.ataque .banner-body > b { font-size: clamp(1.4rem, 4.6vw, 2.4rem); }
+.banner-map { display: flex; align-items: center; gap: 1rem; background: #fffaf0; color: #1c1a17; border-radius: 12px; padding: 0.4rem 1rem; margin-top: 0.3rem; }
+.banner-map figure { margin: 0; display: flex; flex-direction: column; align-items: center; width: clamp(5.5rem, 24vw, 9rem); }
+.banner-map svg { width: 100%; height: clamp(3.4rem, 12vw, 5.6rem); }
+.banner-map figcaption { font-weight: 800; }
+.banner-arrow { font-size: 1.5rem; white-space: nowrap; }

@@ -1,7 +1,7 @@
 // El panel de abajo: qué puede hacer el que juega en cada fase.
 import type { UseAnimatedGame } from "@boardgames/react";
 import { CONTINENTS, CONTINENT_IDS, COUNTRIES } from "../logic/map.ts";
-import { attackDice, defenseDice, movable, placementError, type Move, type View } from "../logic/game.ts";
+import { attackDice, defenseDice, movable, placedSoFar, toPlace, type Move, type View } from "../logic/game.ts";
 import type { Effect } from "./effects.ts";
 
 const name = (id: string) => COUNTRIES[id]!.name;
@@ -10,16 +10,12 @@ const armies = (n: number) => (n === 1 ? "1 ejército" : `${n} ejércitos`);
 export interface Selection {
   from: string | null;
   to: string | null;
-  puts: Record<string, number>;
   /** Ejércitos por toque al colocar. */
   step: number;
   /** Cuántos mover (null = el máximo). */
   n: number | null;
 }
-export const EMPTY: Selection = { from: null, to: null, puts: {}, step: 1, n: null };
-
-export const totalOf = (v: View): number => CONTINENT_IDS.reduce((a, k) => a + (v.bonus[k] ?? 0), v.free);
-export const placedOf = (puts: Record<string, number>): number => Object.values(puts).reduce((a, b) => a + b, 0);
+export const EMPTY: Selection = { from: null, to: null, step: 1, n: null };
 
 function Stepper({ value, min, max, onChange }: { value: number; min: number; max: number; onChange: (n: number) => void }) {
   return (
@@ -41,43 +37,46 @@ interface Props {
 export function Controls({ g, v, sel, set }: Props) {
   const send = (move: Move) => g.sendMove(move);
   if (v.phase === "fin") return <p className="hint">Terminó la partida: ganó {g.nameOf(v.winner!)}.</p>;
+  // Mientras se ve la tirada, el pedido ya está cumplido.
+  if (g.animation && v.phase === "dados") return null;
+  // El botón está en la mesa, arriba del mapa.
+  if (v.phase === "dados") {
+    const { waiting } = v.roll!;
+    return g.myTurn ? <p className="hint">Te toca tirar los dados.</p> : <p>Falta que tire{waiting.length > 1 ? "n" : ""}: {waiting.map(g.nameOf).join(", ")}.</p>;
+  }
+  if (!g.myTurn && (v.phase === "inicio" || v.phase === "incorporar")) {
+    const last = v.events.find((e) => e.type === "colocar");
+    return (
+      <>
+        <p><b>{g.nameOf(v.turn)}</b> está poniendo ejércitos: le quedan {toPlace(v) - placedSoFar(v)} de {toPlace(v)}{g.me ? "" : " · estás mirando"}</p>
+        {last && <p className="small">Recién {last.n > 0 ? `puso ${last.n} en` : `sacó ${-last.n} de`} {name(last.country)}.</p>}
+      </>
+    );
+  }
   if (!g.myTurn) return <p>Juega <b>{g.nameOf(v.turn)}</b>{g.me ? "" : " · estás mirando"}</p>;
 
   switch (v.phase) {
     case "inicio":
     case "incorporar": {
-      const total = totalOf(v);
-      const placed = placedOf(sel.puts);
-      const error = placementError(v, g.me!, sel.puts);
+      const total = toPlace(v);
+      const left = total - placedSoFar(v);
+      const placed = Object.keys(v.placed);
       const mustTrade = v.phase === "incorporar" && v.rules.mustTrade && v.me!.hand.length >= 5;
       const bonus = CONTINENT_IDS.filter((k) => v.bonus[k]);
       return (
         <>
-          <p className="hint">Tocá tus países para poner {armies(total)} · quedan {total - placed}</p>
+          <p className="hint">{left ? `Tocá tus países para poner ${armies(total)} · quedan ${left}` : total ? "Pusiste todos. Si está bien, tocá Listo." : "No tenés ejércitos para poner."}</p>
           {bonus.map((k) => <p key={k} className="small">{v.bonus[k]} van en {CONTINENTS[k].name}, por tenerla completa.</p>)}
           {mustTrade && <p className="small">Con 5 tarjetas o más, primero tenés que canjear.</p>}
-          {placed > 0 && (
+          {placed.length > 0 && (
             <div className="chips">
-              {Object.keys(sel.puts).map((id) => (
-                <button
-                  key={id} className="chip" aria-label={`sacar uno de ${name(id)}`}
-                  onClick={() => {
-                    const puts = { ...sel.puts, [id]: sel.puts[id]! - 1 };
-                    if (!puts[id]) delete puts[id];
-                    set({ puts });
-                  }}
-                >
-                  {name(id)} +{sel.puts[id]} ✕
-                </button>
-              ))}
+              {placed.map((id) => <button key={id} className="chip" disabled={g.animation !== null} aria-label={`sacar uno de ${name(id)}`} onClick={() => send({ type: "colocar", country: id, n: -1 })}>{name(id)} +{v.placed[id]} ✕</button>)}
             </div>
           )}
           <div className="row">
-            <button disabled={g.busy || !!error || mustTrade} onClick={() => send({ type: "colocar", puts: sel.puts })}>Confirmar</button>
-            <button className="soft" aria-pressed={sel.step === 5} onClick={() => set({ step: sel.step === 1 ? 5 : 1 })}>De a {sel.step}</button>
-            {placed > 0 && <button className="soft" onClick={() => set({ puts: {} })}>Borrar</button>}
+            <button disabled={g.busy || left > 0 || mustTrade} onClick={() => send({ type: "listo" })}>Listo</button>
+            {total > 0 && <button className="soft" aria-pressed={sel.step === 5} onClick={() => set({ step: sel.step === 1 ? 5 : 1 })}>De a {sel.step}</button>}
           </div>
-          {placed === total && error && <p className="error">{error}</p>}
         </>
       );
     }

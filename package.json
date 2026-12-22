@@ -1,7 +1,7 @@
 {
   "name": "boardgame-jdg",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,15 +12,15 @@
     "package": "node scripts/package.mjs"
   },
   "dependencies": {
-    "@boardgames/logic": "https://github.com/calli97/boardgame-sdk/releases/download/v0.2.0/boardgames-logic-0.2.0.tgz",
-    "@boardgames/protocol": "https://github.com/calli97/boardgame-sdk/releases/download/v0.2.0/boardgames-protocol-0.2.0.tgz",
-    "@boardgames/react": "https://github.com/calli97/boardgame-sdk/releases/download/v0.2.0/boardgames-react-0.2.0.tgz",
+    "@boardgames/logic": "https://github.com/calli97/boardgame-sdk/releases/download/v0.3.0/boardgames-logic-0.3.0.tgz",
+    "@boardgames/protocol": "https://github.com/calli97/boardgame-sdk/releases/download/v0.3.0/boardgames-protocol-0.3.0.tgz",
+    "@boardgames/react": "https://github.com/calli97/boardgame-sdk/releases/download/v0.3.0/boardgames-react-0.3.0.tgz",
     "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@boardgames/testing": "https://github.com/calli97/boardgame-sdk/releases/download/v0.2.0/boardgames-testing-0.2.0.tgz",
+    "@boardgames/testing": "https://github.com/calli97/boardgame-sdk/releases/download/v0.3.0/boardgames-testing-0.3.0.tgz",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

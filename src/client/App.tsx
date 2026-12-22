@@ -136,8 +136,9 @@ function Game({ g, v }: { g: ReturnType<typeof useAnimatedGame<View, Move, Effec
               <Victory key={stepKey} name={nameOf(step.player)} color={colorOf(step.player)} objective={anim.next.reveal[step.player]!} common={anim.next.winBy === "comun"} onEnd={onEnd} />
             )}
           </div>
-          <section className="controls" aria-live="polite">
-            <Controls g={g} v={v} sel={sel} set={set} />
+          {/* En el festejo no hay nada para tocar: que no tape el objetivo. */}
+          <section className={"controls" + (step?.type === "victoria" ? " still" : "")} aria-live="polite">
+            {step?.type === "victoria" ? <p className="hint">Terminó la partida: ganó {nameOf(step.player)}.</p> : <Controls g={g} v={v} sel={sel} set={set} />}
             {g.lastError && <p className="error">{g.lastError.message}</p>}
           </section>
         </div>

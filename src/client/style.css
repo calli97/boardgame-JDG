@@ -42,9 +42,19 @@ aside section, .controls { background: #fff; border-radius: 10px; padding: 0.55r
 .stepper { display: inline-flex; align-items: center; gap: 0.3rem; }
 .stepper output { min-width: 1.6rem; text-align: center; font-weight: 700; }
 
+/* El mapa con los botones de sonido al costado; en el celular van arriba. */
+.board { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem; align-items: start; }
+.board .map-frame { grid-area: 1 / 1; }
+.sound { grid-area: 1 / 2; display: flex; flex-direction: column; gap: 0.4rem; }
+.sound button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.1rem; width: 3.5rem; padding: 0.35rem 0; font-size: 0.7rem; }
+@media (max-width: 45rem) {
+  .board .map-frame { grid-area: 2 / 1 / auto / span 2; }
+  .sound { grid-area: 1 / 2; flex-direction: row; }
+  .sound button { flex-direction: row; gap: 0.3rem; width: auto; padding: 0 0.6rem; min-height: 2.2rem; }
+}
 .map-frame { position: relative; border: 2px solid #4a3d2c; border-radius: 8px; overflow: hidden; }
 .map-wrap { overflow: auto; }
-.map { display: block; width: 100%; min-width: 46rem; user-select: none; }
+.map { display: block; width: 100%; min-width: 43rem; user-select: none; }
 .country { stroke: #0007; stroke-width: 1.1; outline: none; transition: fill 0.25s; }
 .country.can { cursor: pointer; }
 .country.can:hover { filter: brightness(1.13); }

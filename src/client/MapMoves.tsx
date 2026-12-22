@@ -1,7 +1,7 @@
 // Animaciones sobre el mapa: tropas que caen en un país y tropas que marchan.
 import { useState } from "react";
 import * as m from "motion/react-m";
-import { route, SHAPES } from "./map.ts";
+import { marchTiming, route, SHAPES } from "./map.ts";
 import { Troop } from "./Troop.tsx";
 
 /** Las fichas nuevas caen de a una sobre cada país y rebotan. */
@@ -52,9 +52,7 @@ export function March({ from, to, n, color, onEnd }: { from: string; to: string;
   const { points, jump } = route(from, to);
   const xs = points.map((p) => p[0]);
   const ys = points.map((p) => p[1] - 4);
-  const length = Math.hypot(xs[1]! - xs[0]!, ys[1]! - ys[0]!) + (jump ? Math.hypot(xs[3]! - xs[2]!, ys[3]! - ys[2]!) : 0);
-  const duration = Math.min(1.5, Math.max(0.7, length / 170));
-  const hops = Math.max(2, Math.round(duration / 0.22));
+  const { duration, hops } = marchTiming(from, to);
   // Al dar la vuelta al mundo, desaparece en un borde y sigue en el otro.
   const times = jump ? [0, 0.5, 0.501, 1] : [0, 1];
   const trail = (jump ? [[points[0]!, points[1]!], [points[2]!, points[3]!]] : [[points[0]!, points[1]!]]).map(([a, b], i) => (

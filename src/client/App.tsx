@@ -16,6 +16,9 @@ import { focusOf, planEffect, type Effect } from "./effects.ts";
 import { HEIGHT, SHAPES, WIDTH } from "./map.ts";
 import { DropTroops, Landing, March } from "./MapMoves.tsx";
 import { ObjectiveCard } from "./Objective.tsx";
+import { play, startSound } from "./sound/audio.ts";
+import { cuesOf, placingCues } from "./sound/cues.ts";
+import { SoundButtons } from "./sound/SoundButtons.tsx";
 import { Victory } from "./Victory.tsx";
 
 export function App() {
@@ -96,6 +99,14 @@ function Game({ g, v }: { g: ReturnType<typeof useAnimatedGame<View, Move, Effec
     el.scrollTo({ left: (x / WIDTH) * el.scrollWidth - el.clientWidth / 2, top: (y / HEIGHT) * el.scrollHeight - el.clientHeight / 2, behavior: "smooth" });
   }, [focus, stepKey]);
 
+  useEffect(startSound, []);
+  useEffect(() => (step ? play(cuesOf(step, me)) : undefined), [stepKey]);
+  // Lo que se coloca no pasa por los pasos: suena cuando cambia lo puesto.
+  const puts = placing && !step ? JSON.stringify([key, v.placed]) : "";
+  useEffect(() => {
+    if (puts) play(placingCues(v.events));
+  }, [puts]);
+
   const hand = v.me?.hand ?? [];
   const [chosen, setChosen] = useState<string[]>([]);
   const picks = chosen.filter((c) => hand.some((h) => h.id === c));
@@ -126,28 +137,31 @@ function Game({ g, v }: { g: ReturnType<typeof useAnimatedGame<View, Move, Effec
 
       <div className="table">
         <div className="play">
-          <div className="map-frame">
-            <div className="map-wrap" ref={wrap}>
-              <Board map={step?.map ?? v} colorOf={colorOf} nameOf={nameOf} can={can} from={shown?.from ?? sel.from} to={shown?.to ?? sel.to} puts={v.placed} onPick={pick}>
-                {Object.keys(v.placed).map((id) => <Landing key={`${id}-${v.placed[id]}`} id={id} n={landed?.country === id ? landed.n : 0} color={colorOf(v.turn)} />)}
-                {step?.type === "marcha" && <March key={stepKey} from={step.from} to={step.to} n={step.n} color={colorOf(step.player)} onEnd={onEnd} />}
-                {step?.type === "colocar" && <DropTroops key={stepKey} puts={step.puts} color={colorOf(step.player)} onEnd={onEnd} />}
-              </Board>
+          <div className="board">
+            <SoundButtons />
+            <div className="map-frame">
+              <div className="map-wrap" ref={wrap}>
+                <Board map={step?.map ?? v} colorOf={colorOf} nameOf={nameOf} can={can} from={shown?.from ?? sel.from} to={shown?.to ?? sel.to} puts={v.placed} onPick={pick}>
+                  {Object.keys(v.placed).map((id) => <Landing key={`${id}-${v.placed[id]}`} id={id} n={landed?.country === id ? landed.n : 0} color={colorOf(v.turn)} />)}
+                  {step?.type === "marcha" && <March key={stepKey} from={step.from} to={step.to} n={step.n} color={colorOf(step.player)} onEnd={onEnd} />}
+                  {step?.type === "colocar" && <DropTroops key={stepKey} puts={step.puts} color={colorOf(step.player)} onEnd={onEnd} />}
+                </Board>
+              </div>
+              {roll && (
+                <DiceScene
+                  roll={roll} throwing={diceStep?.type === "tirada" ? diceStep.event.player : null} result={diceStep?.type === "dados" ? diceStep.event : null} round={diceStep?.type === "ronda" ? diceStep : null}
+                  me={me} playing={me !== null && !v.out.includes(me)} busy={g.busy} nameOf={nameOf} colorOf={colorOf}
+                  onThrow={(player) => g.sendMove(player ? { type: "tirar", player } : { type: "tirar" })} seconds={diceSeconds} stepKey={stepKey} onEnd={onEnd}
+                />
+              )}
+              {notice && <Banner key={stepKey} notice={notice} me={me} nameOf={nameOf} colorOf={colorOf} onEnd={onEnd} />}
+              {step?.type === "robar" && <DrawCard key={stepKey} event={step.event} name={nameOf(step.event.player)} mine={step.event.player === me} onEnd={onEnd} />}
+              {step?.type === "usar" && <ShowCard key={stepKey} event={step.event} name={nameOf(step.event.player)} onEnd={onEnd} />}
+              {step?.type === "canje" && <TradeCards key={stepKey} event={step.event} name={nameOf(step.event.player)} onEnd={onEnd} />}
+              {step?.type === "victoria" && anim?.next.reveal && (
+                <Victory key={stepKey} name={nameOf(step.player)} color={colorOf(step.player)} objective={anim.next.reveal[step.player]!} common={anim.next.winBy === "comun"} onEnd={onEnd} />
+              )}
             </div>
-            {roll && (
-              <DiceScene
-                roll={roll} throwing={diceStep?.type === "tirada" ? diceStep.event.player : null} result={diceStep?.type === "dados" ? diceStep.event : null} round={diceStep?.type === "ronda" ? diceStep : null}
-                me={me} playing={me !== null && !v.out.includes(me)} busy={g.busy} nameOf={nameOf} colorOf={colorOf}
-                onThrow={(player) => g.sendMove(player ? { type: "tirar", player } : { type: "tirar" })} seconds={diceSeconds} stepKey={stepKey} onEnd={onEnd}
-              />
-            )}
-            {notice && <Banner key={stepKey} notice={notice} me={me} nameOf={nameOf} colorOf={colorOf} onEnd={onEnd} />}
-            {step?.type === "robar" && <DrawCard key={stepKey} event={step.event} name={nameOf(step.event.player)} mine={step.event.player === me} onEnd={onEnd} />}
-            {step?.type === "usar" && <ShowCard key={stepKey} event={step.event} name={nameOf(step.event.player)} onEnd={onEnd} />}
-            {step?.type === "canje" && <TradeCards key={stepKey} event={step.event} name={nameOf(step.event.player)} onEnd={onEnd} />}
-            {step?.type === "victoria" && anim?.next.reveal && (
-              <Victory key={stepKey} name={nameOf(step.player)} color={colorOf(step.player)} objective={anim.next.reveal[step.player]!} common={anim.next.winBy === "comun"} onEnd={onEnd} />
-            )}
           </div>
           {/* En el festejo y con los dados en la mesa se mira arriba: que no los tape. */}
           <section className={"controls" + (step?.type === "victoria" || roll ? " still" : "")} aria-live="polite">

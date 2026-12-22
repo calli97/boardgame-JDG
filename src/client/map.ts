@@ -192,3 +192,11 @@ export function route(from: string, to: string): { points: Point[]; jump: boolea
   const west = AROUND.some((p) => p[0] === from);
   return { points: [a, [west ? -20 : WIDTH + 20, a[1]], [west ? WIDTH + 20 : -20, b[1]], b], jump: true };
 }
+
+/** Cuánto tarda una tropa en ese camino y cuántos saltitos da. */
+export function marchTiming(from: string, to: string): { duration: number; hops: number } {
+  const { points: p, jump } = route(from, to);
+  const length = Math.hypot(p[1]![0] - p[0]![0], p[1]![1] - p[0]![1]) + (jump ? Math.hypot(p[3]![0] - p[2]![0], p[3]![1] - p[2]![1]) : 0);
+  const duration = Math.min(1.5, Math.max(0.7, length / 170));
+  return { duration, hops: Math.max(2, Math.round(duration / 0.22)) };
+}

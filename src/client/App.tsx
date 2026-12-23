@@ -126,7 +126,7 @@ function Game({ g, v }: { g: ReturnType<typeof useAnimatedGame<View, Move, Effec
           <li key={p} className={(v.turn === p && v.phase !== "fin" && v.roll?.kind !== "inicio" ? "turn" : "") + (v.out.includes(p) ? " out" : "")}>
             <span className="dot" style={{ background: PLAYER_COLORS[colorOf(p)] }} />
             <span className="who">{nameOf(p)}{p === me ? " (vos)" : ""}</span>
-            <span className="small" title="países · tarjetas">{v.out.includes(p) ? "eliminado" : `${ownedBy(v, p).length} países · ${v.cardCount[p]} tarj.`}</span>
+            <span className="small" title="países · tarjetas">{v.gone?.includes(p) ? "salió" : v.out.includes(p) ? "eliminado" : `${ownedBy(v, p).length} países · ${v.cardCount[p]} tarj.`}</span>
           </li>
         ))}
       </ul>
@@ -147,8 +147,8 @@ function Game({ g, v }: { g: ReturnType<typeof useAnimatedGame<View, Move, Effec
               {roll && (
                 <DiceScene
                   roll={roll} throwing={diceStep?.type === "tirada" ? diceStep.event.player : null} result={diceStep?.type === "dados" ? diceStep.event : null} round={diceStep?.type === "ronda" ? diceStep : null}
-                  me={me} busy={g.busy} nameOf={nameOf} colorOf={colorOf}
-                  onThrow={() => g.sendMove({ type: "tirar" })} seconds={diceSeconds} stepKey={stepKey} onEnd={onEnd}
+                  me={me} admin={v.admin === true} out={v.out} busy={g.busy} nameOf={nameOf} colorOf={colorOf}
+                  onThrow={(player) => g.sendMove(player ? { type: "tirar", player } : { type: "tirar" })} seconds={diceSeconds} stepKey={stepKey} onEnd={onEnd}
                 />
               )}
               {notice && <Banner key={stepKey} notice={notice} me={me} nameOf={nameOf} colorOf={colorOf} onEnd={onEnd} />}
@@ -156,7 +156,7 @@ function Game({ g, v }: { g: ReturnType<typeof useAnimatedGame<View, Move, Effec
               {step?.type === "usar" && <ShowCard key={stepKey} event={step.event} name={nameOf(step.event.player)} onEnd={onEnd} />}
               {step?.type === "canje" && <TradeCards key={stepKey} event={step.event} name={nameOf(step.event.player)} onEnd={onEnd} />}
               {step?.type === "victoria" && anim?.next.reveal && (
-                <Victory key={stepKey} name={nameOf(step.player)} color={colorOf(step.player)} objective={anim.next.reveal[step.player]!} common={anim.next.winBy === "comun"} onEnd={onEnd} />
+                <Victory key={stepKey} name={nameOf(step.player)} color={colorOf(step.player)} objective={anim.next.reveal[step.player]!} by={anim.next.winBy!} onEnd={onEnd} />
               )}
             </div>
           </div>

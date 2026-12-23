@@ -41,7 +41,7 @@ export function Controls({ g, v, sel, set }: Props) {
   if (g.animation && v.phase === "dados") return null;
   // El botón está en la mesa, arriba del mapa.
   if (v.phase === "dados") {
-    const { waiting } = v.roll!;
+    const waiting = v.roll!.waiting.filter((p) => !v.out.includes(p));
     return g.myTurn ? <p className="hint">Te toca tirar los dados.</p> : <p>Falta que tire{waiting.length > 1 ? "n" : ""}: {waiting.map(g.nameOf).join(", ")}.</p>;
   }
   if (!g.myTurn && (v.phase === "inicio" || v.phase === "incorporar")) {

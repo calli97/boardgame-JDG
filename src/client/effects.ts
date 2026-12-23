@@ -14,6 +14,8 @@ export type Notice =
   /** `armies`: los que tiene para poner. */
   | { kind: "turno" | "etapa"; player: string; stage: Stage; armies: number }
   | { kind: "ataque"; event: Of<"anuncio"> }
+  /** El admin lo sacó: sus países quedan en el mapa. */
+  | { kind: "afuera"; player: string }
   | { kind: "eliminado"; player: string; by: string };
 export type Step = { map: MapState } & (
   | { type: "cartel"; notice: Notice }
@@ -52,7 +54,8 @@ export function planEffect(prev: View, next: View): Effect | null {
   const before: MapState = { owner: prev.owner, armies: prev.armies };
   const after: MapState = { owner: next.owner, armies: next.armies };
   const steps: Step[] = [];
-  let roll: Roll | null = null;
+  // Si se va el que faltaba, la ronda se cierra con los dados que ya estaban.
+  let roll: Roll | null = prev.roll;
   for (const e of next.events) {
     switch (e.type) {
       case "anuncio": {
@@ -65,6 +68,9 @@ export function planEffect(prev: View, next: View): Effect | null {
       case "tirada":
         roll = e.roll;
         steps.push({ type: "tirada", event: e, map: before });
+        break;
+      case "afuera":
+        steps.push({ type: "cartel", notice: { kind: "afuera", player: e.player }, map: before });
         break;
       case "desempate":
         steps.push({ type: "ronda", roll: roll!, why: "desempate", players: e.players, map: before });

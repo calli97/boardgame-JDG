@@ -1,6 +1,7 @@
 // Juego de guerra. Ver README para las reglas tal como están implementadas.
 // Corre en el host con goja: dados, mazo y sorteos salen de ctx.random.
-import { accept, defineGame, nextPlayer, reject, seatOrder, sum, type GameStatus, type MoveResult, type PlayerID, type Random } from "@boardgames/logic";
+import { accept, defineGame, nextPlayer, reject, seatOrder, sum, type MoveResult, type PlayerID, type Random } from "@boardgames/logic";
+import { isAdmin, type Logic, type Status } from "./host.ts";
 import { isSet, JOKERS, tradeValue } from "./cards.ts";
 import { areNeighbors, CONTINENTS, CONTINENT_IDS, COUNTRIES, COUNTRY_IDS, countriesOf, isCountry, type ContinentId } from "./map.ts";
 import { COLORS, COMMON_GOAL, goalParts, isDone, OBJECTIVE_IDS, occupyText, type Goal, type GoalPart } from "./objectives.ts";
@@ -49,6 +50,8 @@ export type GameEvent =
   /** Empate al ver quién empieza: vuelven a tirar esos. */
   | { type: "desempate"; players: PlayerID[] }
   | { type: "empieza"; player: PlayerID }
+  /** El admin lo sacó de la partida. */
+  | { type: "afuera"; player: PlayerID }
   | {
       type: "ataque"; player: PlayerID; defender: PlayerID; from: string; to: string;
       /** Dados ordenados de mayor a menor. */
@@ -99,9 +102,12 @@ export interface State {
   goal: Record<PlayerID, Goal>;
   /** Eliminados, en orden, y quién los eliminó. */
   out: PlayerID[];
+  /** De los que están en `out`, los que sacó el admin: sus países siguen en el mapa. Falta en partidas de la 0.3. */
+  gone?: PlayerID[];
   killer: Record<PlayerID, PlayerID>;
   winner: PlayerID | null;
-  winBy: "objetivo" | "comun" | null;
+  /** "solo": no quedó nadie más en juego. */
+  winBy: "objetivo" | "comun" | "solo" | null;
   rules: Rules;
   events: GameEvent[];
   log: string[];
@@ -112,8 +118,8 @@ export type Move =
   | { type: "colocar"; country: string; n: number }
   /** Terminó de colocar. */
   | { type: "listo" }
-  /** Tirar los dados propios: nadie tira por otro. */
-  | { type: "tirar" }
+  /** Tirar los dados propios. Con `player`, los de otro: solo puede el admin. */
+  | { type: "tirar"; player?: PlayerID }
   | { type: "atacar"; from: string; to: string }
   | { type: "ocupar"; n: number }
   /** Mover en reagrupamiento; el primero cierra los ataques. */
@@ -152,6 +158,9 @@ export interface View {
   trades: Record<PlayerID, number>;
   deckCount: number;
   out: PlayerID[];
+  gone: PlayerID[];
+  /** Quien mira es el admin. */
+  admin: boolean;
   winner: PlayerID | null;
   winBy: State["winBy"];
   rules: Rules;
@@ -235,7 +244,7 @@ function parts(s: State, p: PlayerID): GoalPart[] {
 
 /** Cierra la partida si alguien cumplió. Primero mira al que juega. */
 function checkWin(s: State): State {
-  for (const p of [s.turn].concat(s.order.filter((x) => x !== s.turn))) {
+  for (const p of !s.lap ? [] : [s.turn].concat(s.order.filter((x) => x !== s.turn))) {
     if (!alive(s)(p)) continue;
     const common = ownedBy(s, p).length >= COMMON_GOAL;
     if (!common && !isDone(parts(s, p))) continue;
@@ -243,7 +252,9 @@ function checkWin(s: State): State {
     const line = winBy === "objetivo" ? "cumplió su objetivo y ganó" : `ocupó ${COMMON_GOAL} países y ganó`;
     return { ...s, phase: "fin", winner: p, winBy, pending: null, log: addLog(s, `${at(p)} ${line}`) };
   }
-  return s;
+  const left = s.order.filter(alive(s));
+  if (left.length > 1) return s;
+  return { ...s, phase: "fin", winner: left[0]!, winBy: "solo", roll: null, pending: null, log: addLog(s, `${at(left[0]!)} quedó sin rivales y ganó`) };
 }
 
 const CLEAN = { free: 0, bonus: {}, placed: {}, roll: null, conquered: false, pending: null, arrived: {}, drawn: null };
@@ -287,30 +298,34 @@ function starterRoll(players: PlayerID[]): Roll {
   return { kind: "inicio", count, waiting: players, dice: {}, attack: null };
 }
 
-/** `p` tira sus dados. */
-function throwDice(s: State, p: PlayerID, random: Random): MoveResult<State> {
+/** Salen los dados de `p`. */
+function throwDice(s: State, p: PlayerID, random: Random): State {
   const r = s.roll!;
-  if (r.waiting.indexOf(p) < 0) return reject("dados", "ahora no te toca tirar");
   const dice: number[] = [];
   for (let i = 0; i < r.count[p]!; i++) dice.push(random.die(6));
   dice.sort((a, b) => b - a);
   const roll: Roll = { ...r, dice: { ...r.dice, [p]: dice }, waiting: r.waiting.filter((x) => x !== p) };
-  const next: State = {
-    ...s, roll, events: [{ type: "tirada", player: p, dice, roll }],
-  };
-  if (roll.waiting.length) return accept(next);
+  return { ...s, roll, events: s.events.concat([{ type: "tirada", player: p, dice, roll }]) };
+}
+
+/** Si ya tiraron todos los que juegan, tiran los que salieron de la partida y se ve qué pasó. */
+function settleRoll(s: State, random: Random): State {
+  if (s.roll!.waiting.some(alive(s))) return s;
+  let next = s;
+  for (const p of s.roll!.waiting) next = throwDice(next, p, random);
+  const roll = next.roll!;
   if (roll.attack) return resolveAttack({ ...next, phase: "atacar", roll: null }, roll);
 
   // Quién empieza: el dado más alto; los empatados vuelven a tirar.
   const players = s.order.filter((x) => has(roll.dice, x));
   const max = Math.max(...players.map((x) => roll.dice[x]![0]!));
   const tied = players.filter((x) => roll.dice[x]![0] === max);
-  if (tied.length > 1) return accept<State>({ ...next, roll: starterRoll(tied), events: next.events.concat([{ type: "desempate", players: tied }]) });
+  if (tied.length > 1) return { ...next, roll: starterRoll(tied), events: next.events.concat([{ type: "desempate", players: tied }]) };
   const first = tied[0]!;
-  return accept<State>({
+  return {
     ...next, ...CLEAN, phase: "atacar", turn: first, starter: first, lap: 1, events: next.events.concat([{ type: "empieza", player: first }]),
     log: addLog(next, `${at(first)} sacó el dado más alto y empieza`, "Vuelta 1: ronda de ataque"),
-  });
+  };
 }
 
 /** Convierte la tarjeta de objetivo en lo que vale para ese jugador. */
@@ -351,11 +366,16 @@ function donePlacing(s: State, player: PlayerID): State {
   const total = placedSoFar(s);
   const where = COUNTRY_IDS.filter((id) => s.placed[id]).map((id) => `${countryName(id)} +${s.placed[id]}`).join(", ");
   const next: State = { ...s, placed: {}, log: total ? addLog(s, `${at(player)} puso ${total}: ${where}`) : s.log };
-  if (s.phase === "incorporar") return endIncome(next);
-  const i = s.order.indexOf(player) + 1;
-  if (i < s.order.length) return { ...next, turn: s.order[i]! };
-  if (s.initial + 1 < INITIAL.length) return { ...next, turn: s.order[0]!, initial: s.initial + 1, free: INITIAL[s.initial + 1]! };
-  return { ...next, ...CLEAN, phase: "dados", roll: starterRoll(s.order) };
+  return afterPlacing(next, player);
+}
+
+function afterPlacing(s: State, player: PlayerID): State {
+  if (s.phase === "incorporar") return endIncome(s);
+  const playing = s.order.filter(alive(s));
+  const next = playing.filter((p) => s.order.indexOf(p) > s.order.indexOf(player))[0];
+  if (next) return { ...s, turn: next };
+  if (s.initial + 1 < INITIAL.length) return { ...s, turn: playing[0]!, initial: s.initial + 1, free: INITIAL[s.initial + 1]! };
+  return { ...s, ...CLEAN, phase: "dados", roll: starterRoll(playing) };
 }
 
 function moveArmies(s: State, from: string, to: string, n: number): Record<string, number> {
@@ -379,7 +399,7 @@ function attack(s: State, player: PlayerID, from: string, to: string): MoveResul
   });
 }
 
-function resolveAttack(s: State, r: Roll): MoveResult<State> {
+function resolveAttack(s: State, r: Roll): State {
   const { player, defender, from, to } = r.attack!;
   const [a, d] = [r.dice[player]!, r.dice[defender]!];
   const { attackLoss, defenseLoss } = compareDice(a, d);
@@ -387,7 +407,7 @@ function resolveAttack(s: State, r: Roll): MoveResult<State> {
   const conquered = armies[to] === 0;
   const event = { type: "ataque" as const, player, defender, from, to, attack: a, defense: d, attackLoss, defenseLoss, conquered, eliminated: false };
   const text = `${at(player)} atacó ${countryName(to)} desde ${countryName(from)}: ${a.join("-")} contra ${d.join("-")}`;
-  if (!conquered) return accept({ ...s, armies, events: s.events.concat([event]), log: addLog(s, text) });
+  if (!conquered) return { ...s, armies, events: s.events.concat([event]), log: addLog(s, text) };
 
   // Pasa 1 ejército ya; si puede pasar más, lo elige en la fase "ocupar".
   const max = Math.min(3, armies[from]! - 1);
@@ -398,8 +418,8 @@ function resolveAttack(s: State, r: Roll): MoveResult<State> {
     phase: max > 1 ? "ocupar" : "atacar", pending: max > 1 ? { from, to, max } : null,
     log: addLog(s, text, `${at(player)} conquistó ${countryName(to)}`),
   };
-  if (ownedBy(next, defender).length === 0) next = eliminate(next, defender, player);
-  return accept(checkWin(next));
+  if (alive(next)(defender) && ownedBy(next, defender).length === 0) next = eliminate(next, defender, player);
+  return checkWin(next);
 }
 
 function eliminate(s: State, dead: PlayerID, by: PlayerID): State {
@@ -417,7 +437,34 @@ function eliminate(s: State, dead: PlayerID, by: PlayerID): State {
   };
 }
 
-export default defineGame<State, Move, View>({
+/** El admin saca a `p`: sus países quedan en el mapa, y la partida sigue sin él. */
+function removePlayer(s0: State, p: PlayerID, random: Random): State {
+  const goal = { ...s0.goal };
+  for (const q of s0.order) {
+    const g = goal[q]!;
+    if (g.kind === "destruir" && g.player === p) goal[q] = { kind: "cantidad", n: 24 };
+  }
+  const s: State = {
+    ...s0, goal, out: s0.out.concat([p]), gone: (s0.gone ?? []).concat([p]), events: [{ type: "afuera", player: p }],
+    deck: random.shuffle(s0.deck.concat(s0.hands[p]!.map((c) => c.id))), hands: { ...s0.hands, [p]: [] },
+    log: addLog(s0, `${at(p)} salió de la partida: sus países quedan en el mapa`),
+  };
+  return checkWin(s.order.filter(alive(s)).length > 1 ? skipPlayer(s, p, random) : s);
+}
+
+/** Lo que `p` tenía que hacer ahora se saltea. */
+function skipPlayer(s: State, p: PlayerID, random: Random): State {
+  const r = s.roll;
+  if (r && !r.attack) {
+    const dice = { ...r.dice };
+    delete dice[p];
+    return settleRoll({ ...s, roll: { ...r, dice, waiting: r.waiting.filter((x) => x !== p) } }, random);
+  }
+  if (s.turn !== p) return r ? settleRoll(s, random) : s;
+  return s.phase === "inicio" || s.phase === "incorporar" ? afterPlacing({ ...s, placed: {} }, p) : endAttack(s);
+}
+
+const logic: Logic<State, Move, View> = {
   setup(ctx) {
     const n = ctx.players.length;
     if (n < 2 || n > 6) throw new Error("el juego de guerra es de 2 a 6 jugadores");
@@ -473,7 +520,7 @@ export default defineGame<State, Move, View>({
       order, color, owner, armies, phase: "inicio", turn: order[0]!, starter: order[0]!, lap: 0, initial: 0,
       ...CLEAN, free: INITIAL[0]!,
       deck: ctx.random.shuffle(COUNTRY_IDS.concat(JOKERS)),
-      hands, trades, objective, goal, out: [], killer: {}, winner: null, winBy: null, rules, events: [], log: [],
+      hands, trades, objective, goal, out: [], gone: [], killer: {}, winner: null, winBy: null, rules, events: [], log: [],
     };
   },
 
@@ -483,8 +530,14 @@ export default defineGame<State, Move, View>({
     const s: State = { ...s0, events: [] };
     if (m.type === "tirar") {
       if (s.phase !== "dados") return reject("fase", "ahora no hay que tirar los dados");
-      if (s.order.indexOf(player) < 0 || !alive(s)(player)) return reject("turno", "ya no estás en juego");
-      return throwDice(s, player, ctx.random);
+      const p = m.player === undefined ? player : m.player;
+      if (p !== player) {
+        if (!isAdmin(ctx)) return reject("admin", "solo el admin puede tirar por otro");
+        if (s.roll!.waiting.indexOf(player) >= 0) return reject("dados", "primero tirá los tuyos");
+      }
+      if (s.order.indexOf(p) < 0 || !alive(s)(p)) return reject("turno", p === player ? "ya no estás en juego" : "ese jugador no está en juego");
+      if (s.roll!.waiting.indexOf(p) < 0) return reject("dados", p === player ? "ahora no te toca tirar" : "ese jugador no tiene que tirar");
+      return accept(settleRoll(throwDice(p === player ? s : { ...s, log: addLog(s, `El admin tiró los dados de ${at(p)}`) }, p, ctx.random), ctx.random));
     }
     if (player !== s.turn) return reject("turno", "no es tu turno");
     if (s.phase === "dados") return reject("fase", "primero hay que tirar los dados");
@@ -579,7 +632,13 @@ export default defineGame<State, Move, View>({
     return reject("jugada", "jugada desconocida");
   },
 
-  view(s, viewer) {
+  remove(s, player, ctx) {
+    if (s.phase === "fin") return reject("terminado", "la partida terminó");
+    if (s.order.indexOf(player) < 0 || !alive(s)(player)) return reject("jugador", "ya no está en juego");
+    return accept(removePlayer(s, player, ctx.random));
+  },
+
+  view(s, viewer, ctx) {
     const cardCount: Record<PlayerID, number> = {};
     for (const p of s.order) cardCount[p] = s.hands[p]!.length;
     let reveal: Record<PlayerID, ObjectiveView> | null = null;
@@ -590,7 +649,7 @@ export default defineGame<State, Move, View>({
     return {
       order: s.order, color: s.color, owner: s.owner, armies: s.armies, phase: s.phase, turn: s.turn, starter: s.starter, lap: s.lap,
       initial: s.initial, free: s.free, bonus: s.bonus, placed: s.placed, roll: s.roll, conquered: s.conquered, pending: s.pending, arrived: s.arrived,
-      cardCount, trades: s.trades, deckCount: s.deck.length, out: s.out, winner: s.winner, winBy: s.winBy, rules: s.rules, log: s.log,
+      cardCount, trades: s.trades, deckCount: s.deck.length, out: s.out, gone: s.gone ?? [], admin: isAdmin(ctx), winner: s.winner, winBy: s.winBy, rules: s.rules, log: s.log,
       events: s.events.map((e) => (e.type === "robar" && e.player !== viewer ? { ...e, card: null } : e)),
       me: viewer !== null && has(s.hands, viewer)
         ? { hand: s.hands[viewer]!, drawn: viewer === s.turn ? s.drawn : null, objective: objectiveView(s, viewer) }
@@ -599,7 +658,7 @@ export default defineGame<State, Move, View>({
     };
   },
 
-  status(s): GameStatus {
+  status(s): Status {
     if (s.phase === "fin") {
       const rest = s.order.filter((p) => p !== s.winner && alive(s)(p)).sort((a, b) => ownedBy(s, b).length - ownedBy(s, a).length);
       const ranking: PlayerID[][] = [[s.winner!]];
@@ -609,10 +668,12 @@ export default defineGame<State, Move, View>({
         else ranking.push([p]);
       }
       for (const p of s.out.slice().reverse()) ranking.push([p]);
-      return { phase: "over", ranking, label: s.winBy === "objetivo" ? "Cumplió su objetivo secreto" : `Ocupó ${COMMON_GOAL} países` };
+      return { phase: "over", ranking, label: s.winBy === "solo" ? "Quedó sin rivales" : s.winBy === "objetivo" ? "Cumplió su objetivo secreto" : `Ocupó ${COMMON_GOAL} países` };
     }
     const label =
       s.lap === 0 && s.phase === "dados" ? "Preparación: quién empieza" : s.phase === "inicio" ? `Preparación: poner ${s.free} ejércitos` : `Vuelta ${s.lap}: ${s.phase === "incorporar" ? "incorporación" : "ataque"}`;
-    return { phase: "playing", activePlayers: s.phase === "dados" ? s.roll!.waiting : [s.turn], label };
+    return { phase: "playing", activePlayers: s.phase === "dados" ? s.roll!.waiting.filter(alive(s)) : [s.turn], adminMoves: s.phase === "dados", label };
   },
-});
+};
+
+export default defineGame<State, Move, View>(logic);

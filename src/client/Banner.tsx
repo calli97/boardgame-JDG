@@ -14,7 +14,7 @@ const STAGES: Record<Stage, { icon: string; name: string }> = {
   reagrupar: { icon: "🚩", name: "Reagrupar" },
   tarjeta: { icon: "🎴", name: "Usar tarjetas" },
 };
-const SECONDS: Record<Notice["kind"], number> = { turno: 1.9, etapa: 1.2, ataque: 2.1, eliminado: 2 };
+const SECONDS: Record<Notice["kind"], number> = { turno: 1.9, etapa: 1.2, ataque: 2.1, eliminado: 2, afuera: 2.2 };
 
 interface Props {
   notice: Notice;
@@ -75,6 +75,8 @@ function Content({ n, me, nameOf, colorOf }: Omit<Props, "notice" | "onEnd"> & {
         </>
       );
     }
+    case "afuera":
+      return <><b>🚪 {nameOf(n.player)} sale de la partida</b><span>Sus países quedan en el mapa y solo se defienden</span></>;
     case "eliminado":
       return <><b>💀 {nameOf(n.player)} queda afuera</b><span>{nameOf(n.by)} le sacó su último país</span></>;
   }

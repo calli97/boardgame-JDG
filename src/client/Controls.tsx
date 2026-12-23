@@ -105,7 +105,7 @@ export function Controls({ g, v, sel, set }: Props) {
           ) : from ? (
             <p className="hint">{regroup ? `¿A qué país vecino tuyo pasan desde ${name(from)}?` : `¿A quién ataca ${name(from)}? Tocá un país vecino.`}</p>
           ) : (
-            <p className="hint">{regroup ? "Reagrupá: tocá el país del que salen los ejércitos." : "Atacá: tocá un país tuyo con 2 ejércitos o más."}</p>
+            <p className="hint">{regroup ? "Reagrupá: tocá el país del que salen los ejércitos. Los que muevas no se pueden volver a mover en este turno." : "Atacá: tocá un país tuyo con 2 ejércitos o más."}</p>
           )}
           <div className="row">
             {!regroup && <button className="soft" disabled={g.busy} onClick={() => send({ type: "finAtaque" })}>Pasar a reagrupar</button>}

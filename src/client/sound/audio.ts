@@ -1,9 +1,10 @@
 // El motor de sonido. La música va en un <audio>, que la baja de a poco; los
 // efectos, en Web Audio, para que caigan justo con la animación y se encimen.
+// Los dos pasan por un volumen de Web Audio: en el iPhone el del <audio> es fijo.
 //
 // El navegador no deja sonar nada hasta el primer toque o tecla: la música
 // arranca ahí. El juego corre sin acceso al almacenamiento del navegador, así
-// que lo que se apaga vuelve a estar prendido al recargar.
+// que al recargar todo vuelve a estar prendido y al máximo.
 import { useSyncExternalStore } from "react";
 import first from "./musica/campana.mp3?url";
 import second from "./musica/aldea.mp3?url";
@@ -11,14 +12,19 @@ import type { Cue, Sound } from "./cues.ts";
 
 const PIECES = [first, second];
 
-export interface SoundState {
+export interface Channel {
   /** Suena, o va a sonar apenas se pueda. */
-  music: boolean;
-  effects: boolean;
+  on: boolean;
+  /** De 0 a 1; apagado, el que vuelve al prenderlo. */
+  volume: number;
+}
+export interface SoundState {
+  music: Channel;
+  effects: Channel;
   /** Falta el primer toque. */
   blocked: boolean;
 }
-let state: SoundState = { music: true, effects: true, blocked: true };
+let state: SoundState = { music: { on: true, volume: 1 }, effects: { on: true, volume: 1 }, blocked: true };
 const listeners = new Set<() => void>();
 function update(change: Partial<SoundState>) {
   state = { ...state, ...change };
@@ -28,19 +34,27 @@ function update(change: Partial<SoundState>) {
 let player: HTMLAudioElement | null = null;
 let piece = 0;
 let context: AudioContext | null = null;
-let output: GainNode | null = null;
+let outputs: Record<"music" | "effects", GainNode> | null = null;
 const buffers = new Map<string, AudioBuffer>();
 
+/** El oído no es lineal: al cuadrado, la mitad de la barra suena a la mitad. */
+const gainOf = ({ on, volume }: Channel) => (on ? volume ** 2 : 0);
+
 function playMusic() {
+  if (!context || !outputs) return;
   if (!player) {
-    player = new Audio(PIECES[piece]);
+    player = new Audio();
+    // El juego corre en un origen propio: sin esto, Web Audio recibe silencio.
+    player.crossOrigin = "anonymous";
+    player.src = PIECES[piece]!;
+    context.createMediaElementSource(player).connect(outputs.music);
     player.addEventListener("ended", () => {
       piece = (piece + 1) % PIECES.length;
       player!.src = PIECES[piece]!;
       playMusic();
     });
   }
-  if (!state.music || document.hidden) return;
+  if (!state.music.on || document.hidden) return;
   // Se rechaza si falta el primer toque (se reintenta en el que sigue) o si se apagó mientras cargaba.
   player.play().then(() => update({ blocked: false }), () => {});
 }
@@ -59,9 +73,11 @@ async function loadEffects(ctx: AudioContext) {
 function unlock() {
   if (!context) {
     context = new AudioContext();
-    output = context.createGain();
-    output.gain.value = state.effects ? 1 : 0;
-    output.connect(context.destination);
+    outputs = { music: context.createGain(), effects: context.createGain() };
+    for (const channel of ["music", "effects"] as const) {
+      outputs[channel].gain.value = gainOf(state[channel]);
+      outputs[channel].connect(context.destination);
+    }
     loadEffects(context).catch((e) => console.error("efectos de sonido:", e));
   }
   if (context.state !== "running" && !document.hidden) context.resume().catch(() => {});
@@ -80,7 +96,7 @@ export function startSound(): () => void {
   // En la fase de captura: el botón de la música ve primero si ya sonaba.
   const events = ["click", "keydown"] as const;
   const onTouch = (e: Event) => {
-    if (!(e.target instanceof Element && e.target.closest(".sound"))) unlock();
+    if (!(e.target instanceof Element && e.target.closest(".sound button"))) unlock();
   };
   events.forEach((n) => document.addEventListener(n, onTouch, true));
   document.addEventListener("visibilitychange", onHide);
@@ -91,23 +107,31 @@ export function startSound(): () => void {
   };
 }
 
+function setChannel(name: "music" | "effects", channel: Channel) {
+  update({ [name]: channel });
+  if (channel.on) unlock();
+  else if (name === "music") player?.pause();
+  // De a poco, para que no haga un clic al mover la barra.
+  if (context) outputs?.[name].gain.setTargetAtTime(gainOf(channel), context.currentTime, 0.02);
+}
+
 export function toggleMusic() {
   // Todavía no sonaba: el toque la arranca en vez de apagarla.
-  const music = state.blocked || !state.music;
-  update({ music });
-  if (music) unlock();
-  else player?.pause();
+  setChannel("music", { ...state.music, on: state.blocked || !state.music.on });
 }
 
 export function toggleEffects() {
-  update({ effects: !state.effects });
-  if (state.effects) unlock();
-  if (output) output.gain.value = state.effects ? 1 : 0;
+  setChannel("effects", { ...state.effects, on: !state.effects.on });
+}
+
+/** Mover la barra prende; llevarla a cero apaga, y el botón vuelve a un volumen que se oiga. */
+export function setVolume(name: "music" | "effects", volume: number) {
+  setChannel(name, volume > 0 ? { on: true, volume } : { on: false, volume: Math.max(state[name].volume, 0.3) });
 }
 
 /** Programa los sonidos de un paso. Devuelve cómo cancelar los que no empezaron. */
 export function play(cues: Cue[]): () => void {
-  if (!context || !output || context.state !== "running" || !state.effects) return () => {};
+  if (!context || !outputs || context.state !== "running" || !state.effects.on) return () => {};
   const now = context.currentTime;
   const planned: { start: number; node: AudioBufferSourceNode }[] = [];
   for (const { sound, at, gain = 1 } of cues) {
@@ -117,7 +141,7 @@ export function play(cues: Cue[]): () => void {
     node.buffer = buffer;
     const level = context.createGain();
     level.gain.value = gain;
-    node.connect(level).connect(output);
+    node.connect(level).connect(outputs.effects);
     node.start(now + at);
     planned.push({ start: now + at, node });
   }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useAnimatedGame } from "@boardgames/react";
+import { gameClient, useAnimatedGame } from "@boardgames/react";
 import { LazyMotion, domAnimation } from "motion/react";
 import { isSet, tradeValue } from "../logic/cards.ts";
 import { attackDice, movable, ownedBy, placedSoFar, toPlace, type Move, type View } from "../logic/game.ts";
@@ -12,10 +12,11 @@ import { DrawCard, ShowCard, TradeCards } from "./CardScenes.tsx";
 import { CONTINENT_COLORS, PLAYER_COLORS } from "./colors.ts";
 import { Controls, EMPTY, type Selection } from "./Controls.tsx";
 import { DiceScene } from "./DiceScene.tsx";
-import { focusOf, planEffect, type Effect } from "./effects.ts";
-import { HEIGHT, SHAPES, WIDTH } from "./map.ts";
+import { planEffect, type Effect } from "./effects.ts";
+import { FullscreenButton } from "./FullscreenButton.tsx";
 import { DropTroops, Landing, March } from "./MapMoves.tsx";
 import { ObjectiveCard } from "./Objective.tsx";
+import { useFrameHeight } from "./screen.ts";
 import { play, startSound } from "./sound/audio.ts";
 import { cuesOf, placingCues } from "./sound/cues.ts";
 import { SoundButtons } from "./sound/SoundButtons.tsx";
@@ -46,6 +47,8 @@ function pickable(v: View, me: string, sel: Selection): Set<string> {
   }
   return new Set();
 }
+
+const resize = (height: number) => gameClient().resize(height);
 
 function Game({ g, v }: { g: ReturnType<typeof useAnimatedGame<View, Move, Effect>>; v: View }) {
   const me = g.me;
@@ -88,16 +91,9 @@ function Game({ g, v }: { g: ReturnType<typeof useAnimatedGame<View, Move, Effec
   };
   const stepKey = anim ? `${anim.id}-${index}` : "";
 
-  // En pantallas chicas el mapa se desplaza: llevarlo adonde pasa algo.
-  const wrap = useRef<HTMLDivElement>(null);
+  const main = useRef<HTMLElement>(null);
+  useFrameHeight(main, resize);
   const landed = placing && !step ? v.events.find((e) => e.type === "colocar") : undefined;
-  const focus = step ? focusOf(step) : landed && landed.player !== me ? landed.country : null;
-  useEffect(() => {
-    const el = wrap.current;
-    if (!el || !focus || el.scrollWidth <= el.clientWidth) return;
-    const [x, y] = SHAPES[focus]!.center;
-    el.scrollTo({ left: (x / WIDTH) * el.scrollWidth - el.clientWidth / 2, top: (y / HEIGHT) * el.scrollHeight - el.clientHeight / 2, behavior: "smooth" });
-  }, [focus, stepKey]);
 
   useEffect(startSound, []);
   useEffect(() => (step ? play(cuesOf(step, me)) : undefined), [stepKey]);
@@ -124,7 +120,7 @@ function Game({ g, v }: { g: ReturnType<typeof useAnimatedGame<View, Move, Effec
   const diceSeconds = !diceStep ? null : diceStep.type === "tirada" ? THROW : diceStep.type === "dados" ? VERDICT : 2;
 
   return (
-    <main>
+    <main ref={main}>
       <ul className="players">
         {v.order.map((p) => (
           <li key={p} className={(v.turn === p && v.phase !== "fin" && v.roll?.kind !== "inicio" ? "turn" : "") + (v.out.includes(p) ? " out" : "")}>
@@ -138,20 +134,21 @@ function Game({ g, v }: { g: ReturnType<typeof useAnimatedGame<View, Move, Effec
       <div className="table">
         <div className="play">
           <div className="board">
-            <SoundButtons />
+            <div className="map-buttons">
+              <FullscreenButton />
+              <SoundButtons />
+            </div>
             <div className="map-frame">
-              <div className="map-wrap" ref={wrap}>
                 <Board map={step?.map ?? v} colorOf={colorOf} nameOf={nameOf} can={can} from={shown?.from ?? sel.from} to={shown?.to ?? sel.to} puts={v.placed} onPick={pick}>
                   {Object.keys(v.placed).map((id) => <Landing key={`${id}-${v.placed[id]}`} id={id} n={landed?.country === id ? landed.n : 0} color={colorOf(v.turn)} />)}
                   {step?.type === "marcha" && <March key={stepKey} from={step.from} to={step.to} n={step.n} color={colorOf(step.player)} onEnd={onEnd} />}
                   {step?.type === "colocar" && <DropTroops key={stepKey} puts={step.puts} color={colorOf(step.player)} onEnd={onEnd} />}
                 </Board>
-              </div>
               {roll && (
                 <DiceScene
                   roll={roll} throwing={diceStep?.type === "tirada" ? diceStep.event.player : null} result={diceStep?.type === "dados" ? diceStep.event : null} round={diceStep?.type === "ronda" ? diceStep : null}
-                  me={me} playing={me !== null && !v.out.includes(me)} busy={g.busy} nameOf={nameOf} colorOf={colorOf}
-                  onThrow={(player) => g.sendMove(player ? { type: "tirar", player } : { type: "tirar" })} seconds={diceSeconds} stepKey={stepKey} onEnd={onEnd}
+                  me={me} busy={g.busy} nameOf={nameOf} colorOf={colorOf}
+                  onThrow={() => g.sendMove({ type: "tirar" })} seconds={diceSeconds} stepKey={stepKey} onEnd={onEnd}
                 />
               )}
               {notice && <Banner key={stepKey} notice={notice} me={me} nameOf={nameOf} colorOf={colorOf} onEnd={onEnd} />}
@@ -163,8 +160,7 @@ function Game({ g, v }: { g: ReturnType<typeof useAnimatedGame<View, Move, Effec
               )}
             </div>
           </div>
-          {/* En el festejo y con los dados en la mesa se mira arriba: que no los tape. */}
-          <section className={"controls" + (step?.type === "victoria" || roll ? " still" : "")} aria-live="polite">
+          <section className="controls" aria-live="polite">
             {step?.type === "victoria" ? <p className="hint">Terminó la partida: ganó {nameOf(step.player)}.</p> : <Controls g={g} v={v} sel={sel} set={set} />}
             {g.lastError && <p className="error">{g.lastError.message}</p>}
           </section>

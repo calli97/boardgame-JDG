@@ -19,8 +19,10 @@ Se instala desde el panel del admin con `calli97/boardgame-JDG`.
   tira un dado por ejército menos uno y el defensor uno por ejército, hasta 3.
   Se comparan en pares, de mayor a menor; el empate es del defensor.
 - **Conquista:** pasan de 1 a 3 ejércitos y siempre queda 1 en el de origen.
-- **Reagrupar:** al terminar los ataques, entre países propios limítrofes. Un
-  ejército que ya se movió no se mueve otra vez en ese turno.
+- **Reagrupar:** al terminar los ataques, entre países propios limítrofes. De
+  cada país salen, como mucho, los ejércitos que tenía al empezar a reagrupar
+  menos uno. Los que llegan no se mueven otra vez ni liberan al que tiene que
+  quedar.
 - **Tarjetas:** quien conquistó algo levanta una al terminar. Si el país es
   suyo puede poner 2 ejércitos ahí, en ese momento o en una incorporación
   posterior, una sola vez por tarjeta mientras la tenga.
@@ -61,9 +63,8 @@ Lo que en el tablero se hace con la mano, lo hace cada jugador, y todos lo ven:
 
 - **Dados:** nadie tira solo. En un ataque, el atacante y el defensor tocan
   "Tirar los dados", en cualquier orden,
-  y al empezar tiran todos para ver quién abre. Si
-  alguien no está, a los 10 segundos cualquier otro que siga en juego puede
-  tirar por él, y queda anotado en las últimas jugadas.
+  y al empezar tiran todos para ver quién abre. Cada
+  uno tira solo los suyos: si alguien tarda, se lo espera.
 - **Colocar:** cada ejército cae en el mapa al tocar el país, a la vista de
   todos. Se puede sacar hasta tocar "Listo".
 
@@ -78,12 +79,20 @@ en el sistema no se anima, pero los dados se tiran igual con el botón.
 El mapa se dibuja a partir de `src/client/grid.ts`, donde cada letra es un país.
 Los tests controlan que solo se toquen los que limitan.
 
+## Pantalla
+
+El mapa se ve siempre entero, sin barras para desplazarlo: se achica o se
+agranda con el ancho que hay, y el juego le pide al host un marco de su alto.
+El botón "Pantalla" lo pone a pantalla completa (Esc o "Salir" para volver).
+Aparece si el navegador y el host lo permiten: el host tiene que poner
+`allow="fullscreen"` en el iframe, y en iPhone no existe.
+
 ## Sonido
 
-Al lado del mapa hay dos botones: uno apaga la música y otro los efectos. Todo
-arranca con el primer toque, porque el navegador no deja sonar nada antes. Lo
-que se apaga vuelve a estar prendido al recargar: el juego corre sin acceso al
-almacenamiento del navegador. Con "reducir movimiento" no hay animaciones, así
+Al lado del mapa, la música y los efectos tienen cada uno un botón para
+apagarlos y una barra de volumen. Todo arranca con el primer toque, porque el
+navegador no deja sonar nada antes. Al recargar vuelven prendidos y al máximo: el
+juego corre sin acceso al almacenamiento del navegador. Con "reducir movimiento" no hay animaciones, así
 que solo suenan la música y las tropas que se colocan.
 
 Qué suena en cada paso está en `src/client/sound/cues.ts`. Las dos piezas de

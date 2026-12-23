@@ -2,11 +2,8 @@ import { memo, type ReactNode } from "react";
 import { COUNTRIES, COUNTRY_IDS } from "../logic/map.ts";
 import { CONTINENT_COLORS, PLAYER_COLORS } from "./colors.ts";
 import type { MapState } from "./effects.ts";
-import { COASTS, HEIGHT, SEA_LINES, SHAPES, WIDTH } from "./map.ts";
+import { COASTS, EXITS, HEIGHT, PAD, SEA_LINES, SHAPES, WIDTH } from "./map.ts";
 import { Troop } from "./Troop.tsx";
-
-/** Mar de más a los costados, para que las costas no queden contra el borde. */
-const PAD = 14;
 
 const Sea = memo(function Sea() {
   return (
@@ -15,6 +12,22 @@ const Sea = memo(function Sea() {
       {COASTS.map((c, i) => <path key={i} d={c.d} fill="none" stroke="#d5eaf2" strokeWidth={13} strokeLinejoin="round" />)}
       {SEA_LINES.map((l) => <line key={l.id} x1={l.from[0]} y1={l.from[1]} x2={l.to[0]} y2={l.to[1]} stroke="#24566e" strokeWidth={2.2} strokeDasharray="2 6" strokeLinecap="round" />)}
     </>
+  );
+});
+/** Dónde sigue el camino que se corta en el borde: una flechita y el país del otro lado. */
+const Exits = memo(function Exits() {
+  return (
+    <g className="exits" pointerEvents="none">
+      {EXITS.map(({ from, side, y, to }) => {
+        const left = side === "izquierda";
+        return (
+          <g key={from} transform={`translate(${left ? 5 - PAD : WIDTH + PAD - 5} ${y})`} textAnchor={left ? "start" : "end"}>
+            <path d={left ? "M9 -6 L0 0 L9 6 Z" : "M-9 -6 L0 0 L-9 6 Z"} />
+            {to.map((id, i) => <text key={id} y={i ? 18 : -10}>{COUNTRIES[id]!.name}</text>)}
+          </g>
+        );
+      })}
+    </g>
   );
 });
 const Coasts = memo(function Coasts() {
@@ -59,6 +72,7 @@ export function Board({ map, colorOf, nameOf, can, from, to, puts, onPick, child
         );
       })}
       <Coasts />
+      <Exits />
       <g pointerEvents="none">
         {[from, to].map((id, i) => id && <path key={i} d={SHAPES[id]!.d} className={i ? "mark to" : "mark from"} />)}
         {COUNTRY_IDS.map((id) => {

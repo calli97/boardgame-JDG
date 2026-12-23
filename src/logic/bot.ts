@@ -31,7 +31,7 @@ export function botMove(v: View, me: string, rng: Pick<Random, "int">): Move {
       return left ? put(mine, left) : { type: "listo" };
     }
     case "dados":
-      return v.roll!.waiting.includes(me) ? { type: "tirar" } : { type: "tirar", player: v.roll!.waiting[0]! };
+      return { type: "tirar" };
     case "atacar": {
       const options = mine.flatMap((from) => enemies(from).map((to) => ({ from, to }))).filter(({ from, to }) => attackDice(v.armies[from]!) >= 2 && v.armies[from]! > v.armies[to]!);
       if (options.length) return { type: "atacar", ...pick(options) };

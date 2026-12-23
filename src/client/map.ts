@@ -156,6 +156,8 @@ export const TOUCHING = new Set(ARCS.filter((a) => a.sides[0] && a.sides[1]).map
 
 /** Los que se unen dando la vuelta al mundo: [sale por la izquierda, sale por la derecha]. */
 export const AROUND: [string, string][] = [["alaska", "kamchatka"], ["chile", "australia"]];
+/** Mar de más a los costados: despega las costas del borde y deja lugar a los carteles de los saltos. */
+export const PAD = 52;
 const isAround = (a: string, b: string) => AROUND.some((p) => p.includes(a) && p.includes(b));
 
 /** Líneas punteadas de los límites marítimos. */
@@ -179,10 +181,18 @@ for (const a of COUNTRY_IDS)
     const mid = (c: Point): Point => [(c[0] + 0.5) * CELL, (c[1] + 0.5) * CELL];
     SEA_LINES.push({ id: `${a}-${b}`, from: mid(best![0]), to: mid(best![1]) });
   }
+/** Las salidas por los costados: de qué país salen, a qué altura y a cuáles llevan del otro lado. */
+export const EXITS: { from: string; side: "izquierda" | "derecha"; y: number; to: string[] }[] = [];
+const addExit = (from: string, side: "izquierda" | "derecha", to: string) => {
+  const known = EXITS.find((e) => e.from === from);
+  if (known) return void known.to.push(to);
+  const [x, y] = SHAPES[from]!.center;
+  EXITS.push({ from, side, y, to: [to] });
+  SEA_LINES.push({ id: `${from}-borde`, from: [x, y], to: [side === "izquierda" ? -PAD : WIDTH + PAD, y] });
+};
 for (const [west, east] of AROUND) {
-  const w = SHAPES[west]!.center;
-  const e = SHAPES[east]!.center;
-  SEA_LINES.push({ id: `${west}-borde`, from: w, to: [-20, w[1]] }, { id: `${east}-borde`, from: e, to: [WIDTH + 20, e[1]] });
+  addExit(west, "izquierda", east);
+  addExit(east, "derecha", west);
 }
 
 /** Camino de una tropa entre dos limítrofes; `jump` indica que sale por un borde y entra por el otro. */
@@ -190,7 +200,7 @@ export function route(from: string, to: string): { points: Point[]; jump: boolea
   const [a, b] = [SHAPES[from]!.center, SHAPES[to]!.center];
   if (!isAround(from, to)) return { points: [a, b], jump: false };
   const west = AROUND.some((p) => p[0] === from);
-  return { points: [a, [west ? -20 : WIDTH + 20, a[1]], [west ? WIDTH + 20 : -20, b[1]], b], jump: true };
+  return { points: [a, [west ? -PAD - 20 : WIDTH + PAD + 20, a[1]], [west ? WIDTH + PAD + 20 : -PAD - 20, b[1]], b], jump: true };
 }
 
 /** Cuánto tarda una tropa en ese camino y cuántos saltitos da. */

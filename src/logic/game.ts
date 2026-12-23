@@ -44,8 +44,8 @@ export type GameEvent =
   /** Puso ejércitos en un país o, con `n` negativo, los sacó. */
   | { type: "colocar"; player: PlayerID; country: string; n: number }
   | { type: "anuncio"; player: PlayerID; defender: PlayerID; from: string; to: string }
-  /** Alguien tiró sus dados. `by`: quién los tiró, si no fue el dueño. */
-  | { type: "tirada"; player: PlayerID; by: PlayerID; dice: number[]; roll: Roll }
+  /** Alguien tiró sus dados. */
+  | { type: "tirada"; player: PlayerID; dice: number[]; roll: Roll }
   /** Empate al ver quién empieza: vuelven a tirar esos. */
   | { type: "desempate"; players: PlayerID[] }
   | { type: "empieza"; player: PlayerID }
@@ -112,8 +112,8 @@ export type Move =
   | { type: "colocar"; country: string; n: number }
   /** Terminó de colocar. */
   | { type: "listo" }
-  /** Tirar los dados propios, o los de otro que no está (`player`). */
-  | { type: "tirar"; player?: PlayerID }
+  /** Tirar los dados propios: nadie tira por otro. */
+  | { type: "tirar" }
   | { type: "atacar"; from: string; to: string }
   | { type: "ocupar"; n: number }
   /** Mover en reagrupamiento; el primero cierra los ataques. */
@@ -173,10 +173,14 @@ const alive = (s: State) => (id: PlayerID) => s.out.indexOf(id) < 0;
 export const attackDice = (armies: number): number => Math.max(0, Math.min(3, armies - 1));
 export const defenseDice = (armies: number): number => Math.min(3, armies);
 
-/** Ejércitos que se pueden sacar de un país en el reagrupamiento. */
+/**
+ * Ejércitos que se pueden sacar de un país en el reagrupamiento: los que tenía
+ * al empezar, menos el que queda. Los que llegan no se mueven otra vez ni
+ * reemplazan al que tiene que quedar.
+ */
 export function movable(s: Pick<State, "armies" | "arrived">, id: string): number {
   const n = s.armies[id]!;
-  return Math.max(0, Math.min(n - 1, n - (s.arrived[id] ?? 0)));
+  return Math.max(0, n - 1 - (s.arrived[id] ?? 0));
 }
 
 /** Compara las tiradas ya ordenadas; el empate es del defensor. */
@@ -283,18 +287,16 @@ function starterRoll(players: PlayerID[]): Roll {
   return { kind: "inicio", count, waiting: players, dice: {}, attack: null };
 }
 
-/** `by` tira los dados de `p`: los suyos, o los de otro que no está para tirarlos. */
-function throwDice(s: State, by: PlayerID, p: PlayerID, random: Random): MoveResult<State> {
+/** `p` tira sus dados. */
+function throwDice(s: State, p: PlayerID, random: Random): MoveResult<State> {
   const r = s.roll!;
-  if (r.waiting.indexOf(p) < 0) return reject("dados", p === by ? "ahora no te toca tirar" : "ese jugador no tiene que tirar");
-  if (p !== by && r.waiting.indexOf(by) >= 0) return reject("dados", "primero tirá los tuyos");
+  if (r.waiting.indexOf(p) < 0) return reject("dados", "ahora no te toca tirar");
   const dice: number[] = [];
   for (let i = 0; i < r.count[p]!; i++) dice.push(random.die(6));
   dice.sort((a, b) => b - a);
   const roll: Roll = { ...r, dice: { ...r.dice, [p]: dice }, waiting: r.waiting.filter((x) => x !== p) };
   const next: State = {
-    ...s, roll, events: [{ type: "tirada", player: p, by, dice, roll }],
-    log: p === by ? s.log : addLog(s, `${at(by)} tiró los dados de ${at(p)}`),
+    ...s, roll, events: [{ type: "tirada", player: p, dice, roll }],
   };
   if (roll.waiting.length) return accept(next);
   if (roll.attack) return resolveAttack({ ...next, phase: "atacar", roll: null }, roll);
@@ -482,7 +484,7 @@ export default defineGame<State, Move, View>({
     if (m.type === "tirar") {
       if (s.phase !== "dados") return reject("fase", "ahora no hay que tirar los dados");
       if (s.order.indexOf(player) < 0 || !alive(s)(player)) return reject("turno", "ya no estás en juego");
-      return throwDice(s, player, m.player === undefined ? player : m.player, ctx.random);
+      return throwDice(s, player, ctx.random);
     }
     if (player !== s.turn) return reject("turno", "no es tu turno");
     if (s.phase === "dados") return reject("fase", "primero hay que tirar los dados");

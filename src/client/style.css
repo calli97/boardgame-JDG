@@ -138,7 +138,7 @@ aside section, .controls { background: #fff; border-radius: 10px; padding: 0.55r
 .cup-waiting { animation: cup 0.9s infinite alternate ease-in-out; }
 @keyframes cup { from { transform: rotate(-4deg); } to { transform: rotate(4deg) translateY(-5px); } }
 .cup-small { width: 5.4rem; }
-@media (prefers-reduced-motion: reduce) { .throw, .cup-waiting { animation: none; } }
+.still .throw, .still .cup-waiting, .still .mark { animation: none; }
 
 /* Carteles: una banda del color de quien juega, de lado a lado del mapa. */
 .banner-layer { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; pointer-events: none; overflow: hidden; background: #0003; }

@@ -84,8 +84,13 @@ anterior el juego anda igual, sin esos botones.
 Hay carteles grandes cuando empieza un turno o una etapa y cuando alguien ataca
 (quién a quién, y los dos países). Repetir el mismo ataque va directo a los
 dados. Qué se anima sale de los sucesos de la última jugada y de comparar el
-estado anterior con el nuevo (`src/client/effects.ts`). Con "reducir movimiento"
-en el sistema no se anima, pero los dados se tiran igual con el botón.
+estado anterior con el nuevo (`src/client/effects.ts`). El botón "Animar" las
+apaga. Se anima aunque el sistema pida "reducir movimiento", porque un escritorio
+remoto lo pide solo (`animated.ts`).
+
+Cada animación empieza cuando el navegador está dibujando la ventana
+(`drawing.ts`). Si otra ventana la tapa, espera y se ve al volver. Si la partida
+avanzó más de tres jugadas mientras tanto, va directo a las últimas.
 
 El mapa imita una carta antigua: papel viejo, montañas dibujadas y líneas de mar
 alrededor de las costas. Cada continente tiene su costa de un color, con guiones,
@@ -111,8 +116,8 @@ Aparece si el navegador y el host lo permiten: el host tiene que poner
 Al lado del mapa, la música y los efectos tienen cada uno un botón para
 apagarlos y una barra de volumen. Todo arranca con el primer toque, porque el
 navegador no deja sonar nada antes. Al recargar vuelven prendidos y al máximo: el
-juego corre sin acceso al almacenamiento del navegador. Con "reducir movimiento" no hay animaciones, así
-que solo suenan la música y las tropas que se colocan.
+juego corre sin acceso al almacenamiento del navegador. Con las animaciones
+apagadas solo suenan la música y las tropas que se colocan.
 
 Qué suena en cada paso está en `src/client/sound/cues.ts`. Las dos piezas de
 música y los efectos son originales y se generan con los scripts de

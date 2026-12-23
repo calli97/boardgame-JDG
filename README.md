@@ -87,8 +87,16 @@ dados. Qué se anima sale de los sucesos de la última jugada y de comparar el
 estado anterior con el nuevo (`src/client/effects.ts`). Con "reducir movimiento"
 en el sistema no se anima, pero los dados se tiran igual con el botón.
 
-El mapa se dibuja a partir de `src/client/grid.ts`, donde cada letra es un país.
-Los tests controlan que solo se toquen los que limitan.
+El mapa imita una carta antigua: papel viejo, montañas dibujadas y líneas de mar
+alrededor de las costas. Cada continente tiene su costa de un color, con guiones,
+y su nombre con el bono al lado; donde dos se tocan por tierra, la línea alterna
+los dos colores. Lo genera `scripts/mapa/mapa.py` a partir de `datos.py`, donde
+cada letra es un país. Los tests controlan que solo se toquen los que limitan.
+
+```bash
+pip install numpy scipy pillow
+python3 scripts/mapa/mapa.py
+```
 
 ## Pantalla
 

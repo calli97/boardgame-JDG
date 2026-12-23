@@ -57,10 +57,10 @@ aside section, .controls { background: #fff; border-radius: 10px; padding: 0.55r
   .map-buttons, .sound { flex-direction: row; }
   .map-buttons button { flex-direction: row; gap: 0.3rem; width: auto; padding: 0 0.6rem; min-height: 2.2rem; }
 }
-.map-frame { position: relative; border: 2px solid #4a3d2c; border-radius: 8px; overflow: hidden; background: #a9cfe0; }
+.map-frame { position: relative; border: 2px solid #4a3d2c; border-radius: 8px; overflow: hidden; background: #b0aa88; }
 /* Siempre entero: el mapa se achica o se agranda con el lugar que hay, nunca se desplaza. */
 .map { display: block; width: 100%; height: 100%; user-select: none; }
-.country { stroke: #0007; stroke-width: 1.1; outline: none; transition: fill 0.25s; }
+.country { outline: none; transition: fill 0.25s; }
 .country.can { cursor: pointer; }
 .country.can:hover { filter: brightness(1.13); }
 .country:focus-visible { stroke: #111; stroke-width: 5; }
@@ -69,8 +69,9 @@ aside section, .controls { background: #fff; border-radius: 10px; padding: 0.55r
 .mark.from { stroke: #fff; }
 .mark.to { stroke: #ff2d1a; }
 @keyframes glow { to { stroke-opacity: 0.45; } }
-.country-name { font-size: 13px; font-weight: 700; fill: #1c1a17; paint-order: stroke; stroke: #fffc; stroke-width: 3px; stroke-linejoin: round; }
-.exits { fill: #17465a; font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #d5eaf2; stroke-width: 3px; stroke-linejoin: round; }
+.country-name { font-size: 13px; font-weight: 700; fill: #2b1c0e; paint-order: stroke; stroke: #f7ebcbe6; stroke-width: 3.2px; stroke-linejoin: round; }
+.exits { fill: #2b1c0e; font-size: 12px; font-weight: 700; paint-order: stroke; stroke: #f7ebcb; stroke-width: 3px; stroke-linejoin: round; }
+.continent-name { font-family: Georgia, "Times New Roman", "DejaVu Serif", serif; font-weight: 800; letter-spacing: 1.2px; paint-order: stroke; stroke: #f7ebcb; stroke-width: 4.5px; stroke-linejoin: round; }
 .troop-n { font-weight: 800; }
 
 .scene { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; pointer-events: none; overflow: hidden; background: radial-gradient(#fbf3e2f7 45%, #fbf3e2b8 85%); }

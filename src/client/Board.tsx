@@ -1,16 +1,44 @@
 import { memo, type ReactNode } from "react";
-import { COUNTRIES, COUNTRY_IDS } from "../logic/map.ts";
-import { CONTINENT_COLORS, PLAYER_COLORS } from "./colors.ts";
+import { CONTINENT_IDS, CONTINENTS, COUNTRIES, COUNTRY_IDS } from "../logic/map.ts";
+import { CONTINENT_COLORS, MAP_COLORS } from "./colors.ts";
 import type { MapState } from "./effects.ts";
-import { COASTS, EXITS, HEIGHT, PAD, SEA_LINES, SHAPES, WIDTH } from "./map.ts";
+import { COASTS, COMPASS, CONTINENT_LABELS, EXITS, FRONTIERS, HEIGHT, LAND_LIMITS, MOUNTAINS, PAD, SEA_LINES, SHAPES, WIDTH } from "./map.ts";
+import background from "./mapa/fondo.webp?url";
+import shade from "./mapa/sombra.webp?url";
 import { Troop } from "./Troop.tsx";
+
+const PAPER = "#f7ebcb";
+const lines = { fill: "none", strokeLinejoin: "round", strokeLinecap: "round" } as const;
+const picture = { x: -PAD, width: WIDTH + 2 * PAD, height: HEIGHT, preserveAspectRatio: "none" } as const;
+
+const Compass = memo(function Compass() {
+  const points = (length: number, width: number, turn: number) =>
+    [0, 90, 180, 270].map((a) => (
+      <g key={a} transform={`rotate(${a + turn})`}>
+        <path d={`M0 ${-length}L${width} ${-width}L0 0Z`} fill="#7a4a24" />
+        <path d={`M0 ${-length}L${-width} ${-width}L0 0Z`} />
+      </g>
+    ));
+  return (
+    <g transform={`translate(${COMPASS[0]} ${COMPASS[1]})`} stroke="#5a4326" fill="#efe0b9">
+      <circle r={30} fill="none" />
+      <circle r={26} fill="none" strokeWidth={0.6} />
+      {points(28, 5, 45)}
+      {points(44, 7, 0)}
+      <text className="continent-name" y={-49} textAnchor="middle" fontSize={13} stroke="none" fill="#5a4326">N</text>
+    </g>
+  );
+});
 
 const Sea = memo(function Sea() {
   return (
     <>
-      <rect x={-PAD} width={WIDTH + 2 * PAD} height={HEIGHT} fill="#a9cfe0" />
-      {COASTS.map((c, i) => <path key={i} d={c.d} fill="none" stroke="#d5eaf2" strokeWidth={13} strokeLinejoin="round" />)}
-      {SEA_LINES.map((l) => <line key={l.id} x1={l.from[0]} y1={l.from[1]} x2={l.to[0]} y2={l.to[1]} stroke="#24566e" strokeWidth={2.2} strokeDasharray="2 6" strokeLinecap="round" />)}
+      <image href={background} {...picture} />
+      <Compass />
+      <g stroke="#5a4326" strokeWidth={2.6} strokeDasharray="1 6" strokeLinecap="round">
+        {SEA_LINES.map((l) => <line key={l.id} x1={l.from[0]} y1={l.from[1]} x2={l.to[0]} y2={l.to[1]} />)}
+      </g>
+      {COASTS.map((c) => <path key={c.continent} d={c.d} {...lines} stroke={CONTINENT_COLORS[c.continent]} strokeWidth={13} strokeOpacity={0.34} />)}
     </>
   );
 });
@@ -30,8 +58,44 @@ const Exits = memo(function Exits() {
     </g>
   );
 });
-const Coasts = memo(function Coasts() {
-  return <g pointerEvents="none">{COASTS.map((c, i) => <path key={i} d={c.d} fill="none" stroke={CONTINENT_COLORS[c.continent]} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />)}</g>;
+/** Lo que va encima de los colores: sombra, montañas, fronteras y límites de continentes. */
+const Relief = memo(function Relief() {
+  return (
+    <g pointerEvents="none">
+      <image href={shade} {...picture} />
+      <path d={MOUNTAINS} stroke="#3b2a18" strokeOpacity={0.7} fill="#f3e2b6" fillOpacity={0.55} strokeLinejoin="round" />
+      <path d={FRONTIERS} {...lines} stroke="#3b2a18" strokeWidth={1.5} strokeOpacity={0.7} />
+      {COASTS.map((c) => (
+        <g key={c.continent} {...lines} strokeLinecap="butt">
+          <path d={c.d} stroke={CONTINENT_COLORS[c.continent]} strokeWidth={5} />
+          <path d={c.d} stroke={PAPER} strokeWidth={1.6} strokeDasharray="7 6" />
+        </g>
+      ))}
+      {/* Por tierra, la línea alterna los colores de los dos continentes. */}
+      {LAND_LIMITS.map(({ between: [a, b], d }) => (
+        <g key={a + b} {...lines}>
+          <path d={d} stroke={PAPER} strokeWidth={12} />
+          <path d={d} stroke={CONTINENT_COLORS[a]} strokeWidth={8} strokeLinecap="butt" />
+          <path d={d} stroke={CONTINENT_COLORS[b]} strokeWidth={8} strokeLinecap="butt" strokeDasharray="12 12" />
+        </g>
+      ))}
+    </g>
+  );
+});
+const ContinentNames = memo(function ContinentNames() {
+  return (
+    <g pointerEvents="none" textAnchor="middle">
+      {CONTINENT_IDS.map((id) => {
+        const { at: [x, y], lines: name } = CONTINENT_LABELS[id];
+        const bonus = `+${CONTINENTS[id].bonus}`;
+        return (
+          <text key={id} className="continent-name" fill={CONTINENT_COLORS[id]} fontSize={17}>
+            {(name.length > 1 ? [...name, bonus] : [`${name[0]} ${bonus}`]).map((part, i) => <tspan key={i} x={x} y={y + i * 19}>{part}</tspan>)}
+          </text>
+        );
+      })}
+    </g>
+  );
 });
 
 export interface BoardProps {
@@ -60,7 +124,7 @@ export function Board({ map, colorOf, nameOf, can, from, to, puts, onPick, child
         const label = `${COUNTRIES[id]!.name}, de ${nameOf(owner)}, ${map.armies[id]} ejércitos`;
         return (
           <path
-            key={id} className={cls} d={SHAPES[id]!.d} fillRule="evenodd" fill={PLAYER_COLORS[colorOf(owner)]}
+            key={id} className={cls} d={SHAPES[id]!.d} fillRule="evenodd" fill={MAP_COLORS[colorOf(owner)]}
             role="button" aria-label={label} aria-disabled={!active} tabIndex={active ? 0 : -1}
             onClick={() => active && onPick(id)}
             onKeyDown={(e) => {
@@ -71,7 +135,8 @@ export function Board({ map, colorOf, nameOf, can, from, to, puts, onPick, child
           />
         );
       })}
-      <Coasts />
+      <Relief />
+      <ContinentNames />
       <Exits />
       <g pointerEvents="none">
         {[from, to].map((id, i) => id && <path key={i} d={SHAPES[id]!.d} className={i ? "mark to" : "mark from"} />)}

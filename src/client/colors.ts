@@ -6,6 +6,11 @@ export const PLAYER_COLORS: Record<string, string> = {
 /** Color del texto encima de cada uno. */
 export const inkOn = (color: string): string => (color === "blanco" || color === "amarillo" ? "#1f2328" : "#fff");
 
+/** Los mismos, como tinta sobre el papel del mapa. */
+export const MAP_COLORS: Record<string, string> = {
+  blanco: "#f0e1bf", negro: "#463c2c", rojo: "#cb4a30", azul: "#4a7a9c", amarillo: "#dfa531", verde: "#578a42",
+};
+
 export const CONTINENT_COLORS: Record<ContinentId, string> = {
-  ams: "#3f7d2c", amn: "#b8860b", eur: "#5b4bb0", asi: "#b5482f", afr: "#8a5a2b", oce: "#a03a78",
+  ams: "#8f1f1f", amn: "#b3541e", eur: "#4b3a86", asi: "#4e6320", afr: "#7a4520", oce: "#1a6b66",
 };
